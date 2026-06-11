@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rotina SkinCare</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para o gráfico -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f5f7;
+            background-image: 
+                radial-gradient(at 40% 20%, hsla(250,100%,90%,1) 0px, transparent 50%),
+                radial-gradient(at 80% 0%, hsla(189,100%,90%,1) 0px, transparent 50%),
+                radial-gradient(at 0% 50%, hsla(355,100%,93%,1) 0px, transparent 50%),
+                radial-gradient(at 80% 50%, hsla(340,100%,90%,1) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, hsla(22,100%,90%,1) 0px, transparent 50%),
+                radial-gradient(at 80% 100%, hsla(242,100%,90%,1) 0px, transparent 50%),
+                radial-gradient(at 0% 0%, hsla(343,100%,90%,1) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: #333;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.55);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.05);
+            border-radius: 24px;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .glass-card:active {
+            transform: scale(0.98);
+        }
+
+        .apple-checkbox {
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border: 2px solid #d1d5db;
+            border-radius: 50%;
+            outline: none;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
+            background: rgba(255, 255, 255, 0.5);
+            flex-shrink: 0;
+        }
+
+        .apple-checkbox:checked {
+            background-color: #000;
+            border-color: #000;
+        }
+
+        .apple-checkbox:checked::after {
+            content: '';
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(45deg);
+            width: 6px;
+            height: 12px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            border-radius: 1px;
+            animation: checkmark 0.3s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
+        }
+
+        @keyframes checkmark {
+            0% { height: 0; width: 0; opacity: 0; }
+            100% { height: 12px; width: 6px; opacity: 1; }
+        }
+
+        .task-row {
+            display: flex;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+        .task-row:last-child {
+            border-bottom: none;
+        }
+
+        .task-text {
+            transition: color 0.3s ease;
+        }
+        .task-row.completed .task-text {
+            color: #9ca3af;
+            text-decoration: line-through;
+        }
+
+        .bg-ciclo-1 { background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%); } 
+        .bg-ciclo-2 { background: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%); } 
+        .bg-ciclo-3 { background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%); } 
+        
+        .progress-ring__circle {
+            transition: stroke-dashoffset 0.5s ease-in-out;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-10">
+
+    <main class="max-w-md mx-auto p-4 pt-8">
+        
+        <!-- Header -->
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <p class="text-sm text-gray-500 font-medium" id="current-date">A carregar data...</p>
+                <h1 class="text-3xl font-bold tracking-tight text-gray-900" id="greeting">Olá!</h1>
+            </div>
+            <div class="relative w-16 h-16 glass-card rounded-full flex items-center justify-center">
+                <svg class="w-16 h-16 absolute top-0 left-0">
+                    <circle class="text-gray-200" stroke-width="4" stroke="currentColor" fill="transparent" r="28" cx="32" cy="32"/>
+                    <circle id="progress-circle" class="text-black progress-ring__circle" stroke-width="4" stroke-dasharray="176" stroke-dashoffset="176" stroke-linecap="round" stroke="currentColor" fill="transparent" r="28" cx="32" cy="32"/>
+                </svg>
+                <span class="text-xs font-bold" id="progress-text">0%</span>
+            </div>
+        </header>
+
+        <!-- Cartão de Ciclo Atual -->
+        <section class="mb-8">
+            <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3 px-1">Foco de Hoje</h2>
+            <div id="cycle-card" class="glass-panel p-5 relative overflow-hidden">
+                <div class="flex justify-between items-start relative z-10">
+                    <div>
+                        <span class="inline-block px-3 py-1 bg-white/50 backdrop-blur-md rounded-full text-xs font-bold text-gray-800 mb-2 border border-white/50 shadow-sm" id="cycle-badge">Noite 1</span>
+                        <h3 class="text-xl font-bold text-gray-900" id="cycle-title">Esfoliação</h3>
+                        <p class="text-sm text-gray-700 mt-1" id="cycle-desc">Renovação da pele com Ácido Glicólico.</p>
+                    </div>
+                    <div class="bg-white/40 p-3 rounded-2xl shadow-sm border border-white/50">
+                        <i data-lucide="moon" class="text-gray-800"></i>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Rotina de Manhã -->
+        <section class="mb-6">
+            <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3 px-1 flex items-center gap-2">
+                <i data-lucide="sun" class="w-4 h-4 text-orange-400"></i> Rotina Matinal
+            </h2>
+            <div class="glass-panel p-5">
+                <div class="task-row">
+                    <input type="checkbox" class="apple-checkbox mr-4" onchange="updateProgress()">
+                    <div class="task-text">
+                        <p class="font-semibold text-gray-900">Limpeza</p>
+                        <p class="text-xs text-gray-500">CeraVe Gel em Espuma</p>
+                    </div>
+                </div>
+                <div class="task-row">
+                    <input type="checkbox" class="apple-checkbox mr-4" onchange="updateProgress()">
+                    <div class="task-text">
+                        <p class="font-semibold text-gray-900">Tratamento</p>
+                        <p class="text-xs text-gray-500">Suspensão de Ácido Azelaico 10%</p>
+                    </div>
+                </div>
+                <div class="task-row">
+                    <input type="checkbox" class="apple-checkbox mr-4" onchange="updateProgress()">
+                    <div class="task-text">
+                        <p class="font-semibold text-gray-900">Hidratação</p>
+                        <p class="text-xs text-gray-500">CeraVe Loção Hidratante</p>
+                    </div>
+                </div>
+                <div class="task-row">
+                    <input type="checkbox" class="apple-checkbox mr-4" onchange="updateProgress()">
+                    <div class="task-text">
+                        <p class="font-semibold text-gray-900">Proteção Solar</p>
+                        <p class="text-xs text-gray-500">Protetor La Roche-Posay</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Rotina de Noite -->
+        <section class="mb-8">
+            <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3 px-1 flex items-center gap-2">
+                <i data-lucide="moon-star" class="w-4 h-4 text-indigo-500"></i> Rotina Noturna
+            </h2>
+            <div class="glass-panel p-5" id="night-routine-container">
+                <!-- Gerado por JS baseado no ciclo -->
+            </div>
+        </section>
+
+        <!-- Gráfico de Consistência -->
+        <section class="mb-8">
+            <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3 px-1">Progresso Semanal</h2>
+            <div class="glass-panel p-5 h-48 flex justify-center items-center">
+                <canvas id="weeklyChart"></canvas>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Iniciar ícones
+        lucide.createIcons();
+
+        // Configuração da Supabase
+        const SUPABASE_URL = 'https://xjbqgtrqwlnzsihhohwx.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhqYnFndHJxd2xuenNpaGhvaHd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExNTcwNTAsImV4cCI6MjA5NjczMzA1MH0.oN-i1WhHQhwU54fASdSU11gbmCrlS3Sh0ZEBlYpvdq4';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let myChart = null;
+
+        const cycleData = {
+            1: {
+                badge: 'Noite 1', title: 'Esfoliação', desc: 'Limpar textura com Tónico Ácido Glicólico 7%.',
+                colorClass: 'bg-gradient-to-br from-orange-100 to-amber-50 border-amber-200/50',
+                tasks: [
+                    { title: 'Limpeza', sub: 'CeraVe Gel em Espuma' },
+                    { title: 'Esfoliação', sub: 'Tónico Ácido Glicólico 7%' },
+                    { title: 'Hidratação', sub: 'CeraVe Loção Hidratante' }
+                ]
+            },
+            2: {
+                badge: 'Noite 2', title: 'Renovação', desc: 'Renovar a pele com Retinol 1% em Esqualano.',
+                colorClass: 'bg-gradient-to-br from-purple-100 to-indigo-50 border-indigo-200/50',
+                tasks: [
+                    { title: 'Limpeza e Secagem', sub: 'CeraVe Gel (Secar BEM a pele)' },
+                    { title: 'Tratamento', sub: 'Retinol 1% (2 a 3 gotas)' },
+                    { title: 'Hidratação', sub: 'CeraVe Loção Hidratante' }
+                ]
+            },
+            3: {
+                badge: 'Noite 3', title: 'Descanso', desc: 'Recuperação da barreira cutânea. Sem ativos fortes.',
+                colorClass: 'bg-gradient-to-br from-green-100 to-emerald-50 border-emerald-200/50',
+                tasks: [
+                    { title: 'Limpeza Suave', sub: 'CeraVe Gel em Espuma' },
+                    { title: 'Hidratação Reforçada', sub: 'CeraVe Loção Hidratante' }
+                ]
+            }
+        };
+
+        // Obter formato de data compatível com a BD (YYYY-MM-DD)
+        function getTodayString() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        // Função de inicialização
+        async function initializeApp() {
+            const today = new Date();
+            
+            const hour = today.getHours();
+            let greeting = 'Bom dia!';
+            if (hour >= 13 && hour < 19) greeting = 'Boa tarde!';
+            if (hour >= 19 || hour < 5) greeting = 'Boa noite!';
+            document.getElementById('greeting').textContent = greeting;
+
+            const options = { weekday: 'long', day: 'numeric', month: 'long' };
+            const formattedDate = today.toLocaleDateString('pt-PT', options);
+            document.getElementById('current-date').textContent = formattedDate.charAt(0).toUpperCase() + formattedDate.slice(1);
+
+            const dayOfEpoch = Math.floor(today.getTime() / (1000 * 60 * 60 * 24));
+            const currentCycle = (dayOfEpoch % 3) + 1; 
+
+            renderCycleUI(currentCycle);
+            loadLocalState(); // Restaurar o estado das caixas de hoje
+            updateProgressUI(); // Atualizar visual do anel de progresso
+            await loadChartData(); // Puxar histórico da Supabase
+        }
+
+        function renderCycleUI(cycle) {
+            const data = cycleData[cycle];
+            const card = document.getElementById('cycle-card');
+            card.className = `glass-panel p-5 relative overflow-hidden ${data.colorClass}`;
+            document.getElementById('cycle-badge').textContent = data.badge;
+            document.getElementById('cycle-title').textContent = data.title;
+            document.getElementById('cycle-desc').textContent = data.desc;
+
+            const container = document.getElementById('night-routine-container');
+            container.innerHTML = '';
+            
+            data.tasks.forEach(task => {
+                const row = document.createElement('div');
+                row.className = 'task-row';
+                row.innerHTML = `
+                    <input type="checkbox" class="apple-checkbox mr-4" onchange="updateProgress()">
+                    <div class="task-text">
+                        <p class="font-semibold text-gray-900">${task.title}</p>
+                        <p class="text-xs text-gray-500">${task.sub}</p>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        // Guardar as seleções das caixas no telemóvel para não sumirem ao dar refresh
+        function saveLocalState() {
+            const todayStr = getTodayString();
+            const checkboxes = document.querySelectorAll('.apple-checkbox');
+            const state = Array.from(checkboxes).map(cb => cb.checked);
+            localStorage.setItem(`skincare_${todayStr}`, JSON.stringify(state));
+        }
+
+        function loadLocalState() {
+            const todayStr = getTodayString();
+            const saved = localStorage.getItem(`skincare_${todayStr}`);
+            if (saved) {
+                const state = JSON.parse(saved);
+                const checkboxes = document.querySelectorAll('.apple-checkbox');
+                checkboxes.forEach((cb, index) => {
+                    if(state[index]) {
+                        cb.checked = true;
+                        cb.parentElement.classList.add('completed');
+                    }
+                });
+            }
+        }
+
+        function updateProgressUI() {
+            const allCheckboxes = document.querySelectorAll('.apple-checkbox');
+            const total = allCheckboxes.length;
+            let checked = 0;
+
+            allCheckboxes.forEach(cb => {
+                if (cb.checked) {
+                    checked++;
+                    cb.parentElement.classList.add('completed');
+                } else {
+                    cb.parentElement.classList.remove('completed');
+                }
+            });
+
+            const percentage = Math.round((checked / total) * 100);
+            const circle = document.getElementById('progress-circle');
+            const offset = 176 - (176 * percentage) / 100;
+            circle.style.strokeDashoffset = offset;
+            document.getElementById('progress-text').textContent = `${percentage}%`;
+
+            if (percentage === 100) {
+                circle.classList.replace('text-black', 'text-green-500');
+            } else {
+                circle.classList.replace('text-green-500', 'text-black');
+            }
+            return percentage;
+        }
+
+        // Atualizar o progresso na Base de Dados sempre que houver clique
+        window.updateProgress = async function() {
+            const percentage = updateProgressUI();
+            saveLocalState();
+            
+            const todayStr = getTodayString();
+            const dayOfEpoch = Math.floor(new Date().getTime() / (1000 * 60 * 60 * 24));
+            const currentCycle = (dayOfEpoch % 3) + 1;
+
+            // Enviar os dados do dia para a Supabase
+            const { error } = await supabaseClient.from('rotina_skincare').upsert({
+                data: todayStr,
+                ciclo_do_dia: currentCycle,
+                progresso_diario: percentage
+            }, { onConflict: 'data' });
+
+            if (!error) {
+                await loadChartData(); // Atualiza o gráfico com os dados acabados de enviar
+            } else {
+                console.error("Erro ao gravar:", error);
+            }
+        };
+
+        // Carregar o Histórico da Supabase para o Gráfico
+        async function loadChartData() {
+            const { data, error } = await supabaseClient
+                .from('rotina_skincare')
+                .select('data, progresso_diario')
+                .order('data', { ascending: false })
+                .limit(7);
+
+            if (error || !data) return;
+
+            // Inverter para mostrar da data mais antiga (esquerda) à mais recente (direita)
+            const dadosCronologicos = data.reverse();
+
+            const labels = dadosCronologicos.map(d => {
+                const dateObj = new Date(d.data);
+                return dateObj.toLocaleDateString('pt-PT', { weekday: 'short' });
+            });
+            const progress = dadosCronologicos.map(d => d.progresso_diario);
+
+            if (myChart) {
+                myChart.data.labels = labels;
+                myChart.data.datasets[0].data = progress;
+                myChart.update();
+            } else {
+                renderChart(labels, progress);
+            }
+        }
+
+        // Inicializar o Gráfico
+        function renderChart(labels, dataArray) {
+            const ctx = document.getElementById('weeklyChart').getContext('2d');
+            let gradient = ctx.createLinearGradient(0, 0, 0, 400);
+            gradient.addColorStop(0, 'rgba(0, 0, 0, 0.2)');
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels.length > 0 ? labels : ['Sem dados'],
+                    datasets: [{
+                        label: 'Desempenho Diário (%)',
+                        data: dataArray.length > 0 ? dataArray : [0],
+                        borderColor: '#000',
+                        backgroundColor: gradient,
+                        borderWidth: 2,
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#000',
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, max: 100, display: false },
+                        x: { grid: { display: false }, ticks: { font: { family: "'Inter', sans-serif" } } }
+                    }
+                }
+            });
+        }
+
+        initializeApp();
+    </script>
+</body>
+</html>
